@@ -1,9 +1,17 @@
 package fr.ynov.catalogue.model;
 
+import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.PrePersist;
+import jakarta.persistence.Version;
+
+import java.math.BigDecimal;
+import java.time.Instant;
 
 @Entity
 public class Produit {
@@ -12,44 +20,78 @@ public class Produit {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    private String nomProduit;
-    private String reference;
-    private double prix_unitaire;
-    private double prixAchat;
-    private int stock;
-    private String categorie;
-    private String dateCreation;
-    private int statutCode; // 1 = en vente, 2 = epuise, 3 = retire du catalogue
+    @Column(nullable = false, length = 120)
+    private String nom;
 
-    public Produit() {
+    @Column(nullable = false, unique = true, length = 40)
+    private String reference;
+
+    @Column(nullable = false, precision = 10, scale = 2)
+    private BigDecimal prixVente;
+
+    @Column(nullable = false, precision = 10, scale = 2)
+    private BigDecimal prixAchat;
+
+    @Column(nullable = false)
+    private int stock;
+
+    @Column(nullable = false, length = 60)
+    private String categorie;
+
+    @Column(nullable = false, updatable = false)
+    private Instant dateCreation;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    private StatutProduit statut;
+
+    @Version
+    private long version;
+
+    protected Produit() {
     }
 
-    public Produit(String nomProduit, String reference, double prix_unitaire, double prixAchat, int stock,
-                   String categorie, String dateCreation, int statutCode) {
-        this.nomProduit = nomProduit;
+    public Produit(String nom, String reference, BigDecimal prixVente, BigDecimal prixAchat, int stock,
+                   String categorie, StatutProduit statut) {
+        this.nom = nom;
         this.reference = reference;
-        this.prix_unitaire = prix_unitaire;
+        this.prixVente = prixVente;
         this.prixAchat = prixAchat;
         this.stock = stock;
         this.categorie = categorie;
-        this.dateCreation = dateCreation;
-        this.statutCode = statutCode;
+        this.statut = statut;
+    }
+
+    @PrePersist
+    void avantCreation() {
+        if (dateCreation == null) {
+            dateCreation = Instant.now();
+        }
+    }
+
+    public void retirerDuStock(int quantite) {
+        if (quantite <= 0) {
+            throw new IllegalArgumentException("La quantite doit etre positive");
+        }
+        if (quantite > stock) {
+            throw new IllegalStateException("Stock insuffisant");
+        }
+        stock -= quantite;
+        if (stock == 0 && statut == StatutProduit.EN_VENTE) {
+            statut = StatutProduit.EPUISE;
+        }
     }
 
     public Long getId() {
         return id;
     }
 
-    public void setId(Long id) {
-        this.id = id;
+    public String getNom() {
+        return nom;
     }
 
-    public String getNomProduit() {
-        return nomProduit;
-    }
-
-    public void setNomProduit(String nomProduit) {
-        this.nomProduit = nomProduit;
+    public void setNom(String nom) {
+        this.nom = nom;
     }
 
     public String getReference() {
@@ -60,19 +102,19 @@ public class Produit {
         this.reference = reference;
     }
 
-    public double getPrix_unitaire() {
-        return prix_unitaire;
+    public BigDecimal getPrixVente() {
+        return prixVente;
     }
 
-    public void setPrix_unitaire(double prix_unitaire) {
-        this.prix_unitaire = prix_unitaire;
+    public void setPrixVente(BigDecimal prixVente) {
+        this.prixVente = prixVente;
     }
 
-    public double getPrixAchat() {
+    public BigDecimal getPrixAchat() {
         return prixAchat;
     }
 
-    public void setPrixAchat(double prixAchat) {
+    public void setPrixAchat(BigDecimal prixAchat) {
         this.prixAchat = prixAchat;
     }
 
@@ -92,19 +134,19 @@ public class Produit {
         this.categorie = categorie;
     }
 
-    public String getDateCreation() {
+    public Instant getDateCreation() {
         return dateCreation;
     }
 
-    public void setDateCreation(String dateCreation) {
-        this.dateCreation = dateCreation;
+    public StatutProduit getStatut() {
+        return statut;
     }
 
-    public int getStatutCode() {
-        return statutCode;
+    public void setStatut(StatutProduit statut) {
+        this.statut = statut;
     }
 
-    public void setStatutCode(int statutCode) {
-        this.statutCode = statutCode;
+    public long getVersion() {
+        return version;
     }
 }
